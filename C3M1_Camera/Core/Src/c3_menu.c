@@ -38,6 +38,68 @@ void c3_menu_draw_battery(void)
     c3_ui_text(308-width,8,value,WHITE,2);
 }
 
+#if C3_POSTSHOT_KEEP_BG
+/* Case-sensitive ASCII for the project identity; live OSD keeps its
+ * existing uppercase glyphs. The URL also requires an underscore. */
+static const uint8_t *identity_glyph(char c)
+{
+    static const struct {char ch; uint8_t cols[5];} lower[]={
+        {'a',{0x20,0x54,0x54,0x54,0x78}},
+        {'b',{0x7F,0x48,0x44,0x44,0x38}},
+        {'c',{0x38,0x44,0x44,0x44,0x28}},
+        {'e',{0x38,0x54,0x54,0x54,0x18}},
+        {'g',{0x08,0x54,0x54,0x54,0x3C}},
+        {'h',{0x7F,0x08,0x04,0x04,0x78}},
+        {'i',{0,0x44,0x7D,0x40,0}},
+        {'l',{0,0x41,0x7F,0x40,0}},
+        {'m',{0x7C,0x04,0x18,0x04,0x78}},
+        {'n',{0x7C,0x08,0x04,0x04,0x78}},
+        {'o',{0x38,0x44,0x44,0x44,0x38}},
+        {'p',{0x7C,0x14,0x14,0x14,0x08}},
+        {'r',{0x7C,0x08,0x04,0x04,0x08}},
+        {'s',{0x48,0x54,0x54,0x54,0x24}},
+        {'t',{0x04,0x3F,0x44,0x40,0x20}},
+        {'u',{0x3C,0x40,0x40,0x20,0x7C}},
+        {'v',{0x1C,0x20,0x40,0x20,0x1C}},
+        {'w',{0x3C,0x40,0x30,0x40,0x3C}},
+        {'y',{0x0C,0x50,0x50,0x50,0x3C}},
+        {'_',{0x40,0x40,0x40,0x40,0x40}}
+    };
+    for(unsigned i=0;i<sizeof lower/sizeof lower[0];i++)
+        if(lower[i].ch==c)return lower[i].cols;
+    return c3_font_glyph(c);
+}
+static void identity_line(int y,const char *s,uint16_t color,int scale)
+{
+    int x=(320-(int)strlen(s)*6*scale)/2;
+    for(;*s;s++,x+=6*scale){
+        const uint8_t *f=identity_glyph(*s);
+        if(!f)continue;
+        for(int r=0;r<7;r++){
+            int c=0;
+            while(c<5){
+                while(c<5&&!(f[c]&(1u<<r)))c++;
+                int first=c;
+                while(c<5&&(f[c]&(1u<<r)))c++;
+                if(c>first)c3_lcd_rect(x+first*scale,y+r*scale,
+                                      (c-first)*scale,scale,color);
+            }
+        }
+    }
+}
+void c3_menu_draw_about(void)
+{
+    title("ABOUT");
+    identity_line(45,"C3M1 OpenFirmware",CYAN,2);
+    identity_line(72,"v0.2.22",WHITE,2);
+    identity_line(99,"2026 mr258876",WHITE,2);
+    /* Full canonical project URL, wrapped at a slash. */
+    identity_line(148,"https://github.com/",CYAN,2);
+    identity_line(166,"mr258876/C3M1_OpenFirmware",CYAN,2);
+    c3_lcd_rect(0,214,320,26,PANEL);
+    c3_ui_hint(10,219,C3_HINT_SHOT,"BACK",WHITE);
+}
+#else
 #if C3_STARTUP_HINT
 /* 5x7 lowercase subset for the project wordmark only. Legacy OSD and
  * menu glyphs remain uppercase, and no font license changes are needed. */
@@ -73,9 +135,7 @@ void c3_menu_draw_about(void)
     c3_ui_text(16,48,"C3M1",CYAN,3);
 #endif
     static const char *const rows[][2]={
-#if C3_POSTSHOT_KEEP_BG
-        {"FIRMWARE", "v0.2.22"},
-#elif C3_POSTSHOT_IMMEDIATE
+#if C3_POSTSHOT_IMMEDIATE
         {"FIRMWARE", "v0.2.20"},
 #elif C3_POSTSHOT
         {"FIRMWARE", "v0.2.19"},
@@ -107,6 +167,7 @@ void c3_menu_draw_about(void)
     c3_ui_text(10,223,"SHOT - BACK",WHITE,1);
 #endif
 }
+#endif
 #endif
 
 void c3_menu_draw_mode(const c3_exposure_t *exposure)
