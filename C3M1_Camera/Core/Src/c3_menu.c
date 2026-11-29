@@ -88,7 +88,7 @@ void c3_menu_draw_about(void)
 {
     title("ABOUT");
     identity_line(45,"C3M1 OpenFirmware",CYAN,2);
-    identity_line(72,"v0.2.21",WHITE,2);
+    identity_line(72,"v0.2.22",WHITE,2);
     identity_line(99,"2026 mr258876",WHITE,2);
     /* Full canonical project URL, wrapped at a slash. */
     identity_line(148,"https://github.com/",CYAN,2);

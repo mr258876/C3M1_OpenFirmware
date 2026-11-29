@@ -1,7 +1,7 @@
 /* Copyright (C) 2026 mr258876
  * SPDX-License-Identifier: AGPL-3.0-only
  */
-/* Per-frame green-channel 2x2 peaking with 2x2 highlight expansion.
+/* Per-frame RGB565 color-edge 2x2 peaking with 2x2 highlight expansion.
  * Read original neighbors before painting. */
 #ifndef C3_PEAKING_H
 #define C3_PEAKING_H
@@ -61,10 +61,6 @@ static inline void c3_peak_exp_paint(uint8_t *row,const c3_peak_exp_t *s,uint16_
 #endif
     }
 }
-static inline __attribute__((always_inline)) uint8_t c3_peak_exp_luma(const uint8_t *p)
-{
-    return c3_green_luma(p);
-}
 static inline void c3_peak_exp_pixels(uint8_t *row,uint16_t y,uint8_t area,
                                      c3_focus_t *f,uint8_t threshold,uint16_t color,
                                      uint8_t mono,c3_score_t *shared,c3_peak_exp_t *s)
@@ -75,27 +71,26 @@ static inline void c3_peak_exp_pixels(uint8_t *row,uint16_t y,uint8_t area,
     const uint8_t ref=c3_peak_exp_sample(area,y+1u,s->phase);
     const uint8_t paint=y && y<y1 && c3_peak_exp_sample(area,y-1u,s->phase);
     if(ref){
-        /* Capture original luma BEFORE expanding previous row's highlights. */
-        for(uint16_t x=x0;x<x1;x+=2u)f->prev_row[x]=c3_peak_exp_luma(row+2u*x);
+        /* Capture original colors BEFORE expanding previous row's highlights. */
+        for(uint16_t x=x0;x<x1;x+=2u)f->color_prev[x>>1]=c3_color_pack(row+2u*x);
     }
     if(sample){
         const uint8_t in_roi=(uint8_t)(y>=60u && y<180u);
-        const uint8_t share=(uint8_t)(shared && (y&3u)==0u);
+        const uint8_t share=(uint8_t)(shared != 0);
         uint32_t sum=0,ss=0;
         s->count=0;
         /* No writes to row until all raw samples and neighbors are consumed. */
 #define C3_EXP_SPAN(START,END,ROI,SHARE) do { \
         for(uint16_t x=(START);x<(END);x+=2u){ \
             uint8_t *p=row+2u*x; \
-            uint8_t lum=c3_peak_exp_luma(p); \
-            unsigned edge=c3_peak_delta(lum,c3_peak_exp_luma(p-2))+c3_peak_delta(lum,f->prev_row[x]); \
+            uint32_t packed=c3_color_pack(p); \
+            unsigned edge=c3_color_edge(packed,c3_color_pack(p-2),f->color_prev[x>>1]); \
             if(ROI)sum+=edge; \
-            if(SHARE && (x&3u)==0u)ss+=edge; \
-            if(lum>3u && edge>=threshold)s->hits[s->count++]=(uint8_t)(x>>1); \
+            if(SHARE && !(ROI))ss+=edge; \
+            if(c3_color_visible(packed) && edge>=threshold)s->hits[s->count++]=(uint8_t)(x>>1); \
         } \
     }while(0)
-        /* No second luma/gradient pass. Only score rows execute the extra
-         * accumulation, outside the adaptive ROI as well as inside it. */
+        /* Share every gradient; reuse the central adaptive ROI subtotal. */
 #define C3_EXP_FULL_ROW(SHARE) do { \
         if(in_roi){ \
             C3_EXP_SPAN(x0,80u,0,SHARE); \
@@ -103,7 +98,7 @@ static inline void c3_peak_exp_pixels(uint8_t *row,uint16_t y,uint8_t area,
             C3_EXP_SPAN(240u,x1,0,SHARE); \
         }else{C3_EXP_SPAN(x0,x1,0,SHARE);} \
     }while(0)
-        if(share){C3_EXP_FULL_ROW(1);shared->sum+=ss;shared->count+=C3_SCORE_SP_ROW_COUNT;}
+        if(share){C3_EXP_FULL_ROW(1);shared->sum+=ss+sum;shared->count+=C3_SCORE_SP_ROW_COUNT;}
         else{C3_EXP_FULL_ROW(0);}
 #undef C3_EXP_FULL_ROW
 #undef C3_EXP_SPAN

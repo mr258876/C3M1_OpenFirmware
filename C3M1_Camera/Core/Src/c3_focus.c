@@ -4,6 +4,30 @@
 #include "c3_focus.h"
 #include <string.h>
 
+/* Keep the small conversion LUT in SRAM; read distance LUT from Flash. */
+__attribute__((section(".data.c3_focus_color"), aligned(4)))
+uint16_t c3_color_fast_lo[256] = {
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+    16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31,
+    64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79,
+    80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95,
+    128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143,
+    144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159,
+    192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207,
+    208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223,
+    256, 257, 258, 259, 260, 261, 262, 263, 264, 265, 266, 267, 268, 269, 270, 271,
+    272, 273, 274, 275, 276, 277, 278, 279, 280, 281, 282, 283, 284, 285, 286, 287,
+    320, 321, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335,
+    336, 337, 338, 339, 340, 341, 342, 343, 344, 345, 346, 347, 348, 349, 350, 351,
+    384, 385, 386, 387, 388, 389, 390, 391, 392, 393, 394, 395, 396, 397, 398, 399,
+    400, 401, 402, 403, 404, 405, 406, 407, 408, 409, 410, 411, 412, 413, 414, 415,
+    448, 449, 450, 451, 452, 453, 454, 455, 456, 457, 458, 459, 460, 461, 462, 463,
+    464, 465, 466, 467, 468, 469, 470, 471, 472, 473, 474, 475, 476, 477, 478, 479,
+};
+_Alignas(4) const uint8_t c3_color_dist[C3_COLOR_DIST_COUNT] = {
+#include "c3_color_dist_565.inc"
+};
+
 /* Streaming focus state. */
 c3_focus_t c3_focus_state;
 
@@ -14,7 +38,6 @@ void c3_focus_reset(c3_focus_t *s)
 }
 void c3_focus_begin_frame(c3_focus_t *s)
 {
-    s->left_luma = 0u;
     s->roi_sum = 0u;
 }
 void c3_focus_end_frame_area(c3_focus_t *s, uint32_t roi_sample_count)
@@ -36,7 +59,7 @@ void c3_focus_end_frame_area(c3_focus_t *s, uint32_t roi_sample_count)
         s->threshold = (uint8_t)((3u * s->threshold + target_threshold + 2u) / 4u);
     }
 }
-/* Sparse green-channel focus score; use actual left/up neighbors. */
+/* Full 2x2 color score; use actual adjacent left/up neighbors. */
 c3_score_t c3_score_state;
 
 void c3_score_reset(c3_score_t *s)
@@ -68,30 +91,21 @@ uint8_t c3_score_row_active(uint8_t mode, uint16_t y)
     if (mode == C3_SCORE_OFF || mode >= C3_SCORE_COUNT || y >= C3_FOCUS_HEIGHT)
         return 0u;
     if (y < C3_SCORE_SP_Y0-1u || y >= C3_SCORE_SP_Y1) return 0u;
-    return (uint8_t)((y & 3u) == 0u || ((y & 3u) == 3u && y+1u < C3_SCORE_SP_Y1));
-}
-static inline __attribute__((always_inline)) uint8_t score_luma(const uint8_t *p)
-{
-    return c3_green_luma(p);
-}
-static inline unsigned score_delta(uint8_t a, uint8_t b)
-{
-    return (unsigned)__builtin_abs((int)a-(int)b);
+    return (uint8_t)((y & 1u) == 0u || y+1u < C3_SCORE_SP_Y1);
 }
 void c3_score_sample_row(c3_score_t *s, uint16_t y, const uint8_t *raw_row)
 {
     uint8_t mode = s->mode;
     if (!c3_score_row_active(mode,y)) return;
-    if (y & 3u) {
+    if (y & 1u) {
         for (uint16_t x=C3_SCORE_SP_X0; x<C3_SCORE_SP_X1; x+=C3_SCORE_SPARSE_STEP)
-            s->prev_row[x] = score_luma(raw_row+2u*x);
+            s->color_prev[x>>1] = c3_color_pack(raw_row+2u*x);
         return;
     }
     uint32_t sum = 0u;
     for (uint16_t x=C3_SCORE_SP_X0; x<C3_SCORE_SP_X1; x+=C3_SCORE_SPARSE_STEP) {
         const uint8_t *q=raw_row+2u*x;
-        uint8_t lum=score_luma(q);
-        sum+=score_delta(lum,score_luma(q-2))+score_delta(lum,s->prev_row[x]);
+        sum+=c3_color_edge(c3_color_pack(q),c3_color_pack(q-2),s->color_prev[x>>1]);
     }
     s->sum+=sum;
     s->count+=C3_SCORE_SP_ROW_COUNT;

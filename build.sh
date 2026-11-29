@@ -4,6 +4,7 @@ cd "$(dirname "$0")"
 P="$PWD/C3M1_Camera"
 O="$PWD/build"
 mkdir -p "$O"
+python3 tools/gen_color_dist_565.py
 CC="${CLANG:-clang}"
 OBJCOPY="${LLVM_OBJCOPY:-llvm-objcopy}"
 I=( -I"$P/Core/Inc" -I"$P/FATFS/App" -I"$P/FATFS/Target"
