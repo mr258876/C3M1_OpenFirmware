@@ -34,10 +34,16 @@ static inline uint8_t c3_score_effective_mode(uint8_t mode)
     return mode < C3_SCORE_COUNT ? mode : C3_SCORE_OFF;
 #endif
 }
+/* Unified FULL SP uses every point on the peaking 2x2 lattice.
+ * Keep the legacy 4x4 modes for the other experimental builds. */
+#if C3_SCORE_FULL_SP_ONLY
+#define C3_SCORE_SPARSE_STEP 2u
+#define C3_SCORE_SP_X0 2u
+#else
 #define C3_SCORE_SPARSE_STEP 4u
-/* Align the score to FULL SP peaking's even/even sample lattice. Exclude
- * the two 24-line bands, regardless of OSD visibility, for exact sharing. */
 #define C3_SCORE_SP_X0 4u
+#endif
+/* Exclude the two 24-line bands regardless of OSD visibility. */
 #define C3_SCORE_SP_X1 320u
 #define C3_SCORE_SP_Y0 24u
 #define C3_SCORE_SP_Y1 216u

@@ -83,7 +83,8 @@ uint8_t c3_score_row_active(uint8_t mode, uint16_t y)
         return 0u;
 #if C3_SCORE_FULL_SP_ONLY
     if (y < C3_SCORE_SP_Y0-1u || y >= C3_SCORE_SP_Y1) return 0u;
-    return (uint8_t)((y & 3u) == 0u || ((y & 3u) == 3u && y+1u < C3_SCORE_SP_Y1));
+    const uint16_t phase = y & (C3_SCORE_SPARSE_STEP-1u);
+    return (uint8_t)(phase == 0u || (phase == C3_SCORE_SPARSE_STEP-1u && y+1u < C3_SCORE_SP_Y1));
 #else
     const uint16_t y0 = c3_score_is_center(mode) ? C3_FOCUS_ROI_Y0 : 1u;
     const uint16_t y1 = c3_score_is_center(mode) ? C3_FOCUS_ROI_Y1 : C3_FOCUS_HEIGHT;
@@ -154,7 +155,7 @@ void c3_score_sample_row(c3_score_t *s, uint16_t y, const uint8_t *raw_row)
     uint8_t mode = s->mode;
     if (!c3_score_row_active(mode,y)) return;
 #if C3_SCORE_FULL_SP_ONLY
-    if (y & 3u) {
+    if (y & (C3_SCORE_SPARSE_STEP-1u)) {
         for (uint16_t x=C3_SCORE_SP_X0; x<C3_SCORE_SP_X1; x+=C3_SCORE_SPARSE_STEP)
             s->prev_row[x] = score_luma(raw_row+2u*x);
         return;

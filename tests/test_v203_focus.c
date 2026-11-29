@@ -26,6 +26,8 @@ static void pattern(unsigned kind){
     if(kind==1)p=((x^y)&1)?0xffff:0;
     if(kind==2)p=(x/9+y/11)&1?0x7bef:0x39e7;
     if(kind==3)p=(uint16_t)(x*31+y*593);
+    /* Every bright point is missed by the old 4x4 sampling phase. */
+    if(kind==5)p=((x&3u)==2u&&(y&3u)==2u)?0xffffu:0u;
     image[y][x]=p;
  }
 }
@@ -73,8 +75,8 @@ static void render(uint8_t *out,unsigned y,unsigned area,c3_focus_t *f,unsigned 
 }
 int main(void){
  unsigned frames=0,rows=0;
- static const unsigned score_points[]={0,0,0,0,3792};
- assert(C3_SCORE_FULL_SP_ONLY && C3_SCORE_SP_COUNT==3792 && C3_PEAK_FULL_SP_ONLY);
+ static const unsigned score_points[]={0,0,0,0,15264};
+ assert(C3_SCORE_FULL_SP_ONLY && C3_SCORE_SP_COUNT==15264 && C3_PEAK_FULL_SP_ONLY);
  const unsigned step=C3_PEAK_SP_FIXED?2:4;
  for(unsigned a=C3_PEAK_FULL_SP_ONLY?3u:0u;a<4;a++){
    unsigned center=(a==0||a==2),sp=(a>=2),w=oracle_w(center,sp),h=oracle_h(center,sp),y0=(240-h)/2,y1=y0+h;
@@ -111,7 +113,7 @@ int main(void){
    unsigned shared=c3_peak_exp_shared(a,m),corners=c3_score_is_center(m);c3_peak_exp_t exp={0}, dexp={0};
    assert(shared==(m==C3_SCORE_FULL_SPARSE));assert(!corners);
    c3_focus_t df;c3_score_t ds;c3_focus_reset(&df);c3_score_reset(&ds);
-   for(unsigned k=0;k<5;k++){
+   for(unsigned k=0;k<6;k++){
       c3_peak_exp_begin(&exp,a,1);pattern(k);uint16_t color=(uint16_t)(0xf800u^(cfg*0x421u));
       unsigned sample=c3_score_schedule_frame(&score,m,shared);
       assert(sample==c3_score_schedule_frame(&ds,m,shared));c3_peak_exp_begin(&dexp,a,1);c3_focus_begin_frame(&df);
@@ -132,7 +134,7 @@ int main(void){
         const uint8_t *mask=osd&&(y<24||y>=216)?bits:NULL;
         if(sample){
           c3_score_sample_row(&ref,y,raw);
-          unsigned step=4,x0=4,x1=320,y0=24,y1=216;
+          unsigned step=2,x0=2,x1=320,y0=24,y1=216;
           if(y>=y0&&y<y1&&(y-y0)%step==0)for(unsigned x=x0;x<x1;x+=step){
             unsigned v=C3_FOCUS_GREEN?((image[y][x]>>5)&63):lum(image[y][x]);
             unsigned l=C3_FOCUS_GREEN?((image[y][x-1]>>5)&63):lum(image[y][x-1]);
@@ -158,7 +160,7 @@ int main(void){
       c3_focus_end_frame_area(&f,c3_peak_exp_roi_count(a));
       if(a<2&&C3_PEAK_EXPERIMENT!=3&&C3_PEAK_EXPERIMENT!=4){c3_focus_end_frame(&old);assert(f.score==old.score&&f.threshold==old.threshold);}
       if(shared&&!c3_peak_exp_shared_accum(a,m))c3_score_end_shared_center(&score,f.roi_sum);else if(sample)c3_score_end_frame(&score);
-      if(sample){c3_score_end_frame(&ref);assert(score.count==score_points[m]);assert(score.count==ref.count&&score.sum==ref.sum&&score.score==ref.score);assert(score.count==oracle_count&&score.sum==oracle_score_sum);}
+      if(sample){c3_score_end_frame(&ref);assert(score.count==score_points[m]);assert(score.count==ref.count&&score.sum==ref.sum&&score.score==ref.score);assert(score.count==oracle_count&&score.sum==oracle_score_sum);if(k==5)assert(oracle_score_sum==80u*48u*126u);}
       else {assert(score.count==0&&score.sum==0&&score.score==ref.score);}
       if(sample)c3_score_end_frame(&solo);
       assert(solo.sum==score.sum&&solo.count==score.count&&solo.score==score.score);
@@ -167,6 +169,6 @@ int main(void){
  }
  c3_settings_t s;c3_settings_defaults(&s);for(unsigned a=0;a<4;a++){s.peak_area=a;c3_settings_record_t r;c3_settings_make_record(&r,&s,17);assert(c3_settings_record_valid(&r)&&r.data.peak_area==a);}
  s.peak_area=4;assert(!c3_settings_valid(&s));
- printf("PASS v203: %u frames / %u rows, FULL SP highlight unchanged, score OFF/ON, 8 overlay configs x 5 patterns, exact 3792 samples, independent/shared score and CPU/DMA output parity; 65536 luma/grid values\n",frames,rows);
+ printf("PASS v203: %u frames / %u rows, FULL SP highlight unchanged, score OFF/ON, 8 overlay configs x 6 patterns, exact 15264 samples, independent/shared score and CPU/DMA output parity; 65536 luma/grid values\n",frames,rows);
  return 0;
 }

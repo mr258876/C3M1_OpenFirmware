@@ -153,7 +153,7 @@ static inline void c3_peak_exp_pixels(uint8_t *row,uint16_t y,uint8_t area,
     if(sample){
         const uint8_t in_roi=(uint8_t)(y>=60u && y<180u);
 #if C3_SCORE_FULL_SP_ONLY
-        const uint8_t share=(uint8_t)(shared && (y&3u)==0u);
+        const uint8_t share=(uint8_t)(shared != 0);
 #else
         const uint8_t share=(uint8_t)(shared && in_roi && (y&3u)==0u);
 #endif
@@ -166,13 +166,13 @@ static inline void c3_peak_exp_pixels(uint8_t *row,uint16_t y,uint8_t area,
             uint8_t lum=c3_peak_exp_luma(p); \
             unsigned edge=c3_peak_delta(lum,c3_peak_exp_luma(p-2))+c3_peak_delta(lum,f->prev_row[x]); \
             if(ROI)sum+=edge; \
-            if(SHARE && (x&3u)==0u)ss+=edge; \
+            if(SHARE && (C3_SCORE_FULL_SP_ONLY ? !(ROI) : (x&3u)==0u))ss+=edge; \
             if(lum>3u && edge>=threshold)s->hits[s->count++]=(uint8_t)(x>>1); \
         } \
     }while(0)
 #if C3_SCORE_FULL_SP_ONLY
-        /* No second luma/gradient pass. Only score rows execute the extra
-         * accumulation, outside the adaptive ROI as well as inside it. */
+        /* Every peaking gradient contributes to the shared score. Reuse
+         * the ROI sum and accumulate only the gradients outside it in ss. */
 #define C3_EXP_FULL_ROW(SHARE) do { \
         if(in_roi){ \
             C3_EXP_SPAN(x0,80u,0,SHARE); \
@@ -180,7 +180,7 @@ static inline void c3_peak_exp_pixels(uint8_t *row,uint16_t y,uint8_t area,
             C3_EXP_SPAN(240u,x1,0,SHARE); \
         }else{C3_EXP_SPAN(x0,x1,0,SHARE);} \
     }while(0)
-        if(share){C3_EXP_FULL_ROW(1);shared->sum+=ss;shared->count+=C3_SCORE_SP_ROW_COUNT;}
+        if(share){C3_EXP_FULL_ROW(1);shared->sum+=ss+sum;shared->count+=C3_SCORE_SP_ROW_COUNT;}
         else{C3_EXP_FULL_ROW(0);}
 #undef C3_EXP_FULL_ROW
 #else
