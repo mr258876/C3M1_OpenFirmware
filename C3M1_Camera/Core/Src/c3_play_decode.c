@@ -1,6 +1,3 @@
-/* Copyright (C) 2026 mr258876
- * SPDX-License-Identifier: AGPL-3.0-only
- */
 #include "c3_play_decode.h"
 #include <string.h>
 

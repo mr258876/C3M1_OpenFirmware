@@ -1,6 +1,3 @@
-/* Copyright (C) 2026 mr258876
- * SPDX-License-Identifier: AGPL-3.0-only
- */
 #include "c3_sleep.h"
 #define C3_SLEEP_PWM_PERIOD_US 4000u
 #define C3_SLEEP_BREATH_PERIOD_MS 5000u
@@ -37,6 +34,7 @@ uint16_t c3_sleep_breath_us(uint32_t elapsed_ms)
     if (brightness>255u) brightness=255u;
     return (uint16_t)((brightness*3000u+127u)/255u);
 }
+#ifndef C3_SLEEP_HOST_TEST
 #include "stm32f1xx_hal.h"
 #include "stm32f1xx.h"
 /* PD9 is not a TIM2 PWM output. TIM2 generates interrupts at 250Hz;
@@ -135,3 +133,4 @@ void c3_sd_led_poll(uint32_t now_ms)
         C3_LED_OFF();
     }
 }
+#endif

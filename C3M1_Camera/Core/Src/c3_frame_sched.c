@@ -1,6 +1,3 @@
-/* Copyright (C) 2026 mr258876
- * SPDX-License-Identifier: AGPL-3.0-only
- */
 #include "c3_frame_sched.h"
 
 void c3_sched_reset(c3_frame_sched_t *s, c3_sched_mode_t mode)
