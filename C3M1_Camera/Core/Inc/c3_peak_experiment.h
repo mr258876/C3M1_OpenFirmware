@@ -147,8 +147,12 @@ static inline void c3_peak_exp_pixels(uint8_t *row,uint16_t y,uint8_t area,
     const uint8_t ref=c3_peak_exp_sample(area,y+1u,s->phase);
     const uint8_t paint=y && y<y1 && c3_peak_exp_sample(area,y-1u,s->phase);
     if(ref){
-        /* Capture original luma BEFORE expanding previous row's highlights. */
+        /* Capture original samples BEFORE expanding previous row's highlights. */
+#if C3_FOCUS_COLOR
+        for(uint16_t x=x0;x<x1;x+=2u)f->color_prev[x>>1]=c3_color_pack(row+2u*x);
+#else
         for(uint16_t x=x0;x<x1;x+=2u)f->prev_row[x]=c3_peak_exp_luma(row+2u*x);
+#endif
     }
     if(sample){
         const uint8_t in_roi=(uint8_t)(y>=60u && y<180u);
@@ -160,14 +164,24 @@ static inline void c3_peak_exp_pixels(uint8_t *row,uint16_t y,uint8_t area,
         uint32_t sum=0,ss=0;
         s->count=0;
         /* No writes to row until all raw samples and neighbors are consumed. */
+#if C3_FOCUS_COLOR
+#define C3_EXP_GRADIENT(P,X) \
+    uint32_t packed=c3_color_pack(P); \
+    unsigned edge=c3_color_edge(packed,c3_color_pack((P)-2),f->color_prev[(X)>>1]); \
+    uint8_t visible=c3_color_visible(packed)
+#else
+#define C3_EXP_GRADIENT(P,X) \
+    uint8_t lum=c3_peak_exp_luma(P); \
+    unsigned edge=c3_peak_delta(lum,c3_peak_exp_luma((P)-2))+c3_peak_delta(lum,f->prev_row[X]); \
+    uint8_t visible=(uint8_t)(lum>3u)
+#endif
 #define C3_EXP_SPAN(START,END,ROI,SHARE) do { \
         for(uint16_t x=(START);x<(END);x+=2u){ \
             uint8_t *p=row+2u*x; \
-            uint8_t lum=c3_peak_exp_luma(p); \
-            unsigned edge=c3_peak_delta(lum,c3_peak_exp_luma(p-2))+c3_peak_delta(lum,f->prev_row[x]); \
+            C3_EXP_GRADIENT(p,x); \
             if(ROI)sum+=edge; \
             if(SHARE && (C3_SCORE_FULL_SP_ONLY ? !(ROI) : (x&3u)==0u))ss+=edge; \
-            if(lum>3u && edge>=threshold)s->hits[s->count++]=(uint8_t)(x>>1); \
+            if(visible && edge>=threshold)s->hits[s->count++]=(uint8_t)(x>>1); \
         } \
     }while(0)
 #if C3_SCORE_FULL_SP_ONLY
@@ -193,6 +207,7 @@ static inline void c3_peak_exp_pixels(uint8_t *row,uint16_t y,uint8_t area,
         if(share){shared->sum+=ss;shared->count+=40u;}
 #endif
 #undef C3_EXP_SPAN
+#undef C3_EXP_GRADIENT
         f->roi_sum+=sum;
     }
     if(mono)c3_peak_gray_range(row,0,C3_FOCUS_W,1);

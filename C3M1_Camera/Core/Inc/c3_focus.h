@@ -7,6 +7,12 @@
 #ifndef C3_FOCUS_RGB_RAM
 #define C3_FOCUS_RGB_RAM 0
 #endif
+#ifndef C3_FOCUS_COLOR
+#define C3_FOCUS_COLOR 0
+#endif
+#if C3_FOCUS_COLOR && !C3_FOCUS_RGB_RAM
+#error color gradients require the unified RGB SRAM build
+#endif
 static inline __attribute__((always_inline)) uint8_t c3_green_luma(const uint8_t *p)
 { return (uint8_t)(((p[0]&7u)<<3)|(p[1]>>5)); }
 
@@ -64,7 +70,11 @@ static inline uint8_t c3_score_effective_mode(uint8_t mode)
 #define C3_FOCUS_ROI_AREA ((C3_FOCUS_ROI_X1-C3_FOCUS_ROI_X0) * (C3_FOCUS_ROI_Y1-C3_FOCUS_ROI_Y0))
 
 typedef struct {
+#if C3_FOCUS_COLOR
+    union { uint8_t prev_row[C3_FOCUS_W]; uint32_t color_prev[C3_FOCUS_W/2u]; };
+#else
     uint8_t prev_row[C3_FOCUS_W];
+#endif
     uint8_t left_luma;
     uint8_t threshold;        /* adaptive gradient threshold, 6-bit luma scale */
     uint8_t score;            /* smoothed relative contrast, 0..99 */
@@ -78,7 +88,11 @@ extern c3_focus_t c3_focus_state;
  * and ROI accumulator. Sample original sensor rows, not LCD overlays.
  * The separate luma row also permits mismatched score and peaking regions. */
 typedef struct {
+#if C3_FOCUS_COLOR
+    union { uint8_t prev_row[C3_FOCUS_W]; uint32_t color_prev[C3_FOCUS_W/2u]; };
+#else
     uint8_t prev_row[C3_FOCUS_W];
+#endif
     uint32_t sum;
     uint32_t count;
     uint8_t mode, score, settled, skip_next;
@@ -91,7 +105,7 @@ void c3_score_begin_frame(c3_score_t *s, uint8_t mode);
 uint8_t c3_score_schedule_frame(c3_score_t *s, uint8_t mode, uint8_t shared);
 /* Exact RGB luma LUT shared by independent score and peak renderer.
  * In RGB RAM builds the initialized tables are copied to SRAM by startup. */
-#if C3_FOCUS_RGB_RAM
+#if C3_FOCUS_RGB_RAM && !C3_FOCUS_COLOR
 extern uint16_t c3_luma_hi[256];
 extern uint8_t c3_luma_lo[256];
 #else
@@ -102,6 +116,34 @@ static inline __attribute__((always_inline)) uint8_t c3_luma_at(const uint8_t *p
 {
     return (uint8_t)((c3_luma_hi[p[0]] + c3_luma_lo[p[1]]) >> 3u);
 }
+#if C3_FOCUS_COLOR
+/* RGB565 -> three 6-bit channels in separate byte lanes (R,G,B).
+ * The guard bit in each lane prevents cross-channel borrows. */
+extern uint32_t c3_color_hi[256], c3_color_lo[256];
+static inline __attribute__((always_inline)) uint32_t c3_color_pack(const uint8_t *p)
+{
+    return c3_color_hi[p[0]] | c3_color_lo[p[1]];
+}
+static inline __attribute__((always_inline)) uint32_t c3_color_absdiff(uint32_t a,uint32_t b)
+{
+    uint32_t d=(a|0x00808080u)-b;
+    uint32_t neg=(~d & 0x00808080u)>>7;
+    return ((d ^ (neg*127u)) + neg) & 0x007f7f7fu;
+}
+/* Strongest channel's L1 spatial gradient, on the existing 0..126 scale.
+ * Adding the two packed differences cannot carry into another byte. */
+static inline __attribute__((always_inline)) unsigned c3_color_edge(uint32_t p,uint32_t left,uint32_t up)
+{
+    uint32_t d=c3_color_absdiff(p,left)+c3_color_absdiff(p,up);
+    unsigned r=d&127u,g=(d>>8)&127u,b=d>>16;
+    unsigned rg=r>g?r:g;
+    return rg>b?rg:b;
+}
+static inline __attribute__((always_inline)) uint8_t c3_color_visible(uint32_t p)
+{
+    return (uint8_t)(((p+0x007c7c7cu)&0x00808080u)!=0u);
+}
+#endif
 uint8_t c3_score_luma_bytes(uint8_t hi, uint8_t lo);
 uint8_t c3_score_row_active(uint8_t mode, uint16_t y);
 void c3_score_sample_row(c3_score_t *s, uint16_t y, const uint8_t *raw_row);
