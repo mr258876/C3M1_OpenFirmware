@@ -1,9 +1,10 @@
 # Development archive
 
-This branch preserves the v0.2.21 pre-consolidation source, experimental build flags and host fixtures. Main is the clean production tree.
+This branch preserves the v0.2.21 pre-consolidation source, experimental build flags and host fixtures, with the v0.2.22 validated focus update. Main is the clean production tree.
 
 ```sh
-bash build_v221.sh
+bash build.sh
+bash tests/run_v203_tests.sh
 bash tests/run_v221_tests.sh
 ```
 

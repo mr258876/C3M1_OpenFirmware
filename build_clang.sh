@@ -20,6 +20,9 @@ if [[ -n "${C3_BUILD_TAG:-}" ]]; then
   O="${O}_${C3_BUILD_TAG}"
 fi
 mkdir -p "$O"
+if [[ "${C3_FOCUS_COLOR_565:-0}" == 1 ]]; then
+  python3 "$HERE/tools/gen_color_dist_565.py"
+fi
 I=( -I"$P/Core/Inc" -I"$P/FATFS/App" -I"$P/FATFS/Target"
     -I"$P/Middlewares/Third_Party/FatFs/src"
     -I"$P/Middlewares/Third_Party/FatFs/src/drivers"
@@ -43,7 +46,7 @@ fi
 if [[ "${C3_DMA_UNPACK:-0}" == 3 && ( "${C3_FOCUS_GREEN:-0}" != 1 || "${C3_PEAK_EXPERIMENT:-0}" != 4 ) ]]; then
   echo 'FUSED requires GREEN FAST/SP22' >&2; exit 2
 fi
-for flag in C3_FOCUS_GREEN C3_FOCUS_RGB_RAM C3_FOCUS_COLOR C3_FOCUS_COLOR_FAST C3_LIVE_PROFILE C3_PEAK_FULL_SP_ONLY C3_SCORE_FULL_SP_ONLY; do
+for flag in C3_FOCUS_GREEN C3_FOCUS_RGB_RAM C3_FOCUS_COLOR C3_FOCUS_COLOR_FAST C3_FOCUS_COLOR_565 C3_LIVE_PROFILE C3_PEAK_FULL_SP_ONLY C3_SCORE_FULL_SP_ONLY; do
   value="${!flag:-0}"
   case "$value" in 0|1) CFLAGS+=( "-D$flag=$value" );; *) echo "invalid $flag" >&2; exit 2;; esac
 done

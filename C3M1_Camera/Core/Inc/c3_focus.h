@@ -13,6 +13,12 @@
 #ifndef C3_FOCUS_COLOR_FAST
 #define C3_FOCUS_COLOR_FAST 0
 #endif
+#ifndef C3_FOCUS_COLOR_565
+#define C3_FOCUS_COLOR_565 0
+#endif
+#if C3_FOCUS_COLOR_565 && !C3_FOCUS_COLOR_FAST
+#error RGB565 LUT requires fast color mode
+#endif
 #if C3_FOCUS_COLOR_FAST && !C3_FOCUS_COLOR
 #error fast color gradients require color mode
 #endif
@@ -76,7 +82,7 @@ static inline uint8_t c3_score_effective_mode(uint8_t mode)
 #define C3_FOCUS_ROI_AREA ((C3_FOCUS_ROI_X1-C3_FOCUS_ROI_X0) * (C3_FOCUS_ROI_Y1-C3_FOCUS_ROI_Y0))
 
 typedef struct {
-#if C3_FOCUS_COLOR_FAST
+#if C3_FOCUS_COLOR_FAST && !C3_FOCUS_COLOR_565
     union { uint8_t prev_row[C3_FOCUS_W]; uint16_t color_prev[C3_FOCUS_W/2u]; };
 #elif C3_FOCUS_COLOR
     union { uint8_t prev_row[C3_FOCUS_W]; uint32_t color_prev[C3_FOCUS_W/2u]; };
@@ -96,7 +102,7 @@ extern c3_focus_t c3_focus_state;
  * and ROI accumulator. Sample original sensor rows, not LCD overlays.
  * The separate luma row also permits mismatched score and peaking regions. */
 typedef struct {
-#if C3_FOCUS_COLOR_FAST
+#if C3_FOCUS_COLOR_FAST && !C3_FOCUS_COLOR_565
     union { uint8_t prev_row[C3_FOCUS_W]; uint16_t color_prev[C3_FOCUS_W/2u]; };
 #elif C3_FOCUS_COLOR
     union { uint8_t prev_row[C3_FOCUS_W]; uint32_t color_prev[C3_FOCUS_W/2u]; };
@@ -126,7 +132,36 @@ static inline __attribute__((always_inline)) uint8_t c3_luma_at(const uint8_t *p
 {
     return (uint8_t)((c3_luma_hi[p[0]] + c3_luma_lo[p[1]]) >> 3u);
 }
-#if C3_FOCUS_COLOR_FAST
+#if C3_FOCUS_COLOR_565
+/* Native RGB565 with one guard bit between components. The distance is
+ * symmetric under exchanging the two pixels; use a single absolute index. */
+#define C3_COLOR_DIST_COUNT 258016u
+extern const uint8_t c3_color_dist[C3_COLOR_DIST_COUNT];
+extern uint16_t c3_color_fast_lo[256];
+void c3_color_fast_init(void);
+static inline __attribute__((always_inline)) uint32_t c3_color_pack(const uint8_t *p)
+{
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+    uint16_t v;
+    __builtin_memcpy(&v,p,2);
+    uint32_t hi=v&255u, lo=v>>8;
+#else
+    uint32_t hi=p[0], lo=p[1];
+#endif
+    return ((hi+(hi&0xf8u))<<9) | c3_color_fast_lo[lo];
+}
+static inline __attribute__((always_inline)) unsigned c3_color_edge(uint32_t p,uint32_t left,uint32_t up)
+{
+    unsigned dx=(unsigned)__builtin_abs((int)p-(int)left);
+    unsigned dy=(unsigned)__builtin_abs((int)p-(int)up);
+    return c3_color_dist[dx]+c3_color_dist[dy];
+}
+static inline __attribute__((always_inline)) uint8_t c3_color_visible(uint32_t p)
+{
+    /* Same black-pixel cutoff as RGB444; score uses all gradients. */
+    return (p&((30u<<13)|(60u<<6)|30u))!=0u;
+}
+#elif C3_FOCUS_COLOR_FAST
 /* RGB444 with one guard bit between channels. The largest possible
  * packed difference is 15*(1024+32+1)=15855. Global sign symmetry
  * permits one byte per non-negative difference, not 32768 entries. */

@@ -74,7 +74,7 @@ void c3_menu_draw_about(void)
 #endif
     static const char *const rows[][2]={
 #if C3_POSTSHOT_KEEP_BG
-        {"FIRMWARE", "v0.2.21"},
+        {"FIRMWARE", "v0.2.22"},
 #elif C3_POSTSHOT_IMMEDIATE
         {"FIRMWARE", "v0.2.20"},
 #elif C3_POSTSHOT

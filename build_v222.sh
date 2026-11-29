@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+export C3_FOCUS_RGB_RAM="${C3_FOCUS_RGB_RAM:-1}"
+export C3_FOCUS_COLOR="${C3_FOCUS_COLOR:-$C3_FOCUS_RGB_RAM}"
+export C3_FOCUS_COLOR_FAST="${C3_FOCUS_COLOR_FAST:-$C3_FOCUS_COLOR}"
+export C3_FOCUS_COLOR_565="${C3_FOCUS_COLOR_565:-$C3_FOCUS_COLOR_FAST}"
+export C3_BUILD_TAG="${C3_BUILD_TAG:-V222_RGB565_FLASH_ACR8_F2}"
+bash build_v221.sh

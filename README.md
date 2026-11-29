@@ -4,14 +4,14 @@
 
 C3M1 OpenFirmware is a replacement firmware for the C3M1 digital camera. It gives the camera direct shutter and gain controls, RAW DNG capture, focus assistance, photo playback and a bilingual camera interface while retaining the original hardware.
 
-**Current version: v0.2.21.**
+**Current version: v0.2.22.**
 
 ## Features
 
 - P, S and M exposure modes selected by the physical shutter dial and ISO button; nine manual shutter settings from 1/50 to 1/8000 s, AUTO and 1×–16× gain, and ±3 EV compensation in half-stop steps.
 - 642×480 BGGR RAW DNG with per-shot white balance, calibrated black-level metadata and the embedded C3M1 Soft M675 profile; 320×240 24-bit BMP capture.
 - 1× live view and 4X focus magnification with exposure/white-balance lock. Photos retain the full field of view.
-- Full-frame sparse focus peaking, shared contrast score, optional grid, monochrome view and FPS display. The FIFO, CPU and LCD form a pipelined preview path.
+- Full-frame RGB565 color-edge focus peaking and shared 2×2 contrast score, optional grid, monochrome view and FPS display. The FIFO, CPU and LCD form a pipelined preview path.
 - Photo browsing, instant review and optional film-lever advance after each shot. Failed saves can be retried from the held FIFO image.
 - English and Simplified Chinese menus, native bitmap glyphs, physical-button icons, battery voltage and estimated charge, configurable sleep, factory reset and FAT card formatting.
 
@@ -26,11 +26,11 @@ C3M1 OpenFirmware is a replacement firmware for the C3M1 digital camera. It give
 | LCD | ST7789V3, 320×240 RGB565, FSMC |
 | Storage | SD card via SDIO / FatFs |
 
-The production firmware uses four-row FIFO DMA at 72 MHz / 14 (about 5.14 MHz), LCD DMA and SDIO transmit DMA. The final focus pipeline reached 27.3 FPS with peaking and scoring both enabled in the v0.2.03 hardware test. Still capture uses the CPU FIFO reader.
+The production firmware uses four-row FIFO DMA at 72 MHz / 14 (about 5.14 MHz), LCD DMA and SDIO transmit DMA. The RGB565 Flash LUT prototype for v0.2.22 reached approximately 27 FPS in hardware testing. Still capture uses the CPU FIFO reader.
 
 ## Build
 
-Install Bash, Clang 17, LLVM LLD and `llvm-objcopy`. No CubeMX, STM32CubeIDE, Keil, Python package or external font is needed for a normal build. The required embedded headers, driver sources, runtime helpers, generated glyphs and calibration table are included.
+Install Bash, Python 3, Clang 17, LLVM LLD and `llvm-objcopy`. No CubeMX, STM32CubeIDE, Keil, Python package or external font is needed for a normal build. The required embedded headers, driver sources, runtime helpers, generated glyphs and calibration table are included; the build generates the RGB565 distance LUT using Python's standard library.
 
 ```sh
 bash build.sh

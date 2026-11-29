@@ -1,6 +1,6 @@
-# Change list — v0.1.0–v0.2.21
+# Change list — v0.1.0–v0.2.22
 
-Development from v0.1.0 through v0.2.21, grouped by subsystem. The earliest phase is reconstructed from surviving source, host-test descriptions and patches; individual pre-v0.1.24 release boundaries are not assigned where records are missing.
+Development from v0.1.0 through v0.2.22, grouped by subsystem. The earliest phase is reconstructed from surviving source, host-test descriptions and patches; individual pre-v0.1.24 release boundaries are not assigned where records are missing.
 
 ## 1. Firmware foundation and board bring-up (v0.1.x)
 
@@ -51,3 +51,10 @@ Development from v0.1.0 through v0.2.21, grouped by subsystem. The earliest phas
 - Use a single build for the selected production configuration. Remove alternate firmware branches, unused application modules, obsolete IDE metadata, old build wrappers, duplicate reports and test code from the public source tree.
 - Keep the production recovery paths, settings compatibility, source dependencies, translation and calibration generators. Store the pre-cleanup experiments and test fixtures on a separate local development branch.
 - Provide the user README, development guide, this consolidated change list and dependency notices as the maintained documentation set.
+
+## 8. Full-color focus assistance (v0.2.22)
+
+- Use all 15,264 points on the existing 2×2 peaking lattice for the score, whether highlights are enabled or not.
+- Detect chromatic edges using native RGB565 channel differences rather than a green or weighted-luma gradient. The distance LUT lives in Flash (258,016 B); its 512 B conversion LUT lives in SRAM. Generate the table deterministically at build time.
+- Retain the original adaptive threshold curve, adjacent-pixel gradients, sensitivity offsets, score smoothing, and v6 settings format. Do not include the low-threshold or wider-spacing experiments.
+- Hardware prototype measured approximately 27 FPS; host tests cover all 504,063 signed channel differences, all 65,536 pixel encodings, and shared/independent score parity.

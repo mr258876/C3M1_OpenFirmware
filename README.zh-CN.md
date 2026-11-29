@@ -2,13 +2,13 @@
 
 [English](README.md) · [变更清单](CHANGELOG.md) · [开发说明](Agent.md)
 
-C3M1 OpenFirmware 是面向 C3M1 数码相机的替代固件，在原硬件上实现直接曝光控制、RAW DNG 拍摄、辅助对焦、照片回看和中英文界面。当前版本为 **v0.2.21**。
+C3M1 OpenFirmware 是面向 C3M1 数码相机的替代固件，在原硬件上实现直接曝光控制、RAW DNG 拍摄、辅助对焦、照片回看和中英文界面。当前版本为 **v0.2.22**。
 
 ## 功能
 
 - P/S/M 曝光模式；九档手动快门（1/50～1/8000 秒）、AUTO 与 1×～16× 增益、±3 EV 补偿。
 - 642×480 RAW8 BGGR DNG，记录拍摄时白平衡与标定黑电平，内嵌 C3M1 Soft M675 色彩配置；支持 320×240、24-bit BMP。
-- 全局稀疏峰值对焦、共享梯度评分、4X 对焦放大与曝光/白平衡锁定、网格、黑白取景和可选 FPS 显示。
+- 全局 RGB565 彩色边缘峰值对焦、2×2 共享梯度评分、4X 对焦放大与曝光/白平衡锁定、网格、黑白取景和可选 FPS 显示。
 - 照片回看、即时回放、拍后过片手柄、保存失败重试与共用照片编号。
 - 中英文点阵菜单、实体按键图标、开机提示、估算电量、自动休眠、恢复默认设置及存储卡格式化。
 
@@ -16,9 +16,9 @@ C3M1 OpenFirmware 是面向 C3M1 数码相机的替代固件，在原硬件上�
 
 STM32F103ZET6（72 MHz、512 KiB Flash、64 KiB SRAM）、OV7725、AL422B（384 KiB FIFO）、ST7789V3 320×240 LCD、SDIO 存储卡。
 
-取景使用 5.14 MHz 四行 FIFO DMA、CPU 合成与 LCD DMA 流水线；v0.2.03 的实机测量中，峰值对焦和评分同时开启时达到 27.3 FPS。拍摄保留 CPU FIFO 读取，SDIO 使用 DMA 写入。
+取景使用 5.14 MHz 四行 FIFO DMA、CPU 合成与 LCD DMA 流水线；v0.2.22 的 RGB565 Flash LUT 实验版实测约 27 FPS。拍摄保留 CPU FIFO 读取，SDIO 使用 DMA 写入。
 
-安装 Bash、Clang 17、LLVM LLD 和 `llvm-objcopy` 后，在项目根目录执行：
+安装 Bash、Python 3、Clang 17、LLVM LLD 和 `llvm-objcopy` 后，在项目根目录执行：
 
 ```sh
 bash build.sh

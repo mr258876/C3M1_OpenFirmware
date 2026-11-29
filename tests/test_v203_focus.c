@@ -23,7 +23,18 @@ static unsigned rgb_component(uint16_t p,unsigned c){
  return c==0?2u*((p>>11)&31u):c==1?(p>>5)&63u:2u*(p&31u);
 }
 static unsigned rgb_edge(uint16_t a,uint16_t b,uint16_t c){
-#if C3_FOCUS_COLOR_FAST
+#if C3_FOCUS_COLOR_565
+ unsigned dx=0,dy=0;
+ for(unsigned i=0;i<3;i++){
+    int v=(int)rgb_component(a,i);
+    unsigned x=__builtin_abs(v-(int)rgb_component(b,i));
+    unsigned y=__builtin_abs(v-(int)rgb_component(c,i));
+    if(i!=1){x=((x/2u)*63u+15u)/31u;y=((y/2u)*63u+15u)/31u;}
+    if(x>dx)dx=x;
+    if(y>dy)dy=y;
+ }
+ return dx+dy;
+#elif C3_FOCUS_COLOR_FAST
  unsigned dx=0,dy=0;
  for(unsigned i=0;i<3;i++){
     int v=(int)(rgb_component(a,i)>>2);
@@ -72,6 +83,7 @@ static void pattern(unsigned kind){
     if(kind==7)p=(16u<<5)|(((x&3u)==2u&&(y&3u)==2u)?0x001fu:0u);
     /* Equal weighted luma (15), different hue: red vs green/blue. */
     if(kind==8)p=((x&3u)==2u&&(y&3u)==2u)?0xf800u:0x019fu;
+    if(kind==9)p=(uint16_t)(((x&3u)==2u&&(y&3u)==2u?19u:16u)<<5);
     image[y][x]=p;
  }
 }
@@ -118,7 +130,19 @@ static void render(uint8_t *out,unsigned y,unsigned area,c3_focus_t *f,unsigned 
  assert(cursor==640);
 }
 int main(void){
-#if C3_FOCUS_COLOR_FAST
+#if C3_FOCUS_COLOR_565
+ c3_color_fast_init();
+ unsigned count=0;
+ for(int r=-31;r<=31;++r)for(int g=-63;g<=63;++g)for(int b=-31;b<=31;++b){
+    uint16_t ca=(uint16_t)((r>0?r:0)*2048+(g>0?g:0)*32+(b>0?b:0));
+    uint16_t cb=(uint16_t)((r<0?-r:0)*2048+(g<0?-g:0)*32+(b<0?-b:0));
+    uint8_t pa[2]={(uint8_t)(ca>>8),(uint8_t)ca},pb[2]={(uint8_t)(cb>>8),(uint8_t)cb};
+    uint32_t p=c3_color_pack(pa),q=c3_color_pack(pb);
+    assert(c3_color_edge(p,q,p)==rgb_edge(ca,cb,ca));
+    ++count;
+ }
+ printf("PASS RGB565: %u signed differences (all possible color deltas)\n",count);
+#elif C3_FOCUS_COLOR_FAST
  c3_color_fast_init();
  /* Exhaust all 4096^2 pairs independently of the table generation. */
  for(unsigned a=0;a<4096;++a)for(unsigned b=0;b<4096;++b){
@@ -161,7 +185,9 @@ int main(void){
     uint8_t p[2]={(uint8_t)(i>>8),(uint8_t)i};assert(c3_luma_at(p)==lum(i));assert(c3_green_luma(p)==((i>>5)&63u));assert(c3_peak_dense_luma(p)==peak_lum(i,0));assert(c3_peak_exp_luma(p)==peak_lum(i,1));
 #if C3_FOCUS_COLOR
     uint32_t packed=c3_color_pack(p);
-#if C3_FOCUS_COLOR_FAST
+#if C3_FOCUS_COLOR_565
+    assert(packed==(((uint32_t)i>>11)<<13 | (((i>>5)&63u)<<6) | (i&31u)));
+#elif C3_FOCUS_COLOR_FAST
     assert(packed==((rgb_component(i,0)>>2)<<10 | (rgb_component(i,1)>>2)<<5 | (rgb_component(i,2)>>2)));
 #else
     assert(packed==(rgb_component(i,0)|(rgb_component(i,1)<<8)|(rgb_component(i,2)<<16)));
@@ -181,7 +207,7 @@ int main(void){
    unsigned shared=c3_peak_exp_shared(a,m),corners=c3_score_is_center(m);c3_peak_exp_t exp={0}, dexp={0};
    assert(shared==(m==C3_SCORE_FULL_SPARSE));assert(!corners);
    c3_focus_t df;c3_score_t ds;c3_focus_reset(&df);c3_score_reset(&ds);
-   for(unsigned k=0;k<9;k++){
+   for(unsigned k=0;k<10;k++){
       c3_peak_exp_begin(&exp,a,1);pattern(k);uint16_t color=(uint16_t)(0xf800u^(cfg*0x421u));
       unsigned sample=c3_score_schedule_frame(&score,m,shared);
       assert(sample==c3_score_schedule_frame(&ds,m,shared));c3_peak_exp_begin(&dexp,a,1);c3_focus_begin_frame(&df);
@@ -232,7 +258,7 @@ int main(void){
       c3_focus_end_frame_area(&f,c3_peak_exp_roi_count(a));
       if(a<2&&C3_PEAK_EXPERIMENT!=3&&C3_PEAK_EXPERIMENT!=4){c3_focus_end_frame(&old);assert(f.score==old.score&&f.threshold==old.threshold);}
       if(shared&&!c3_peak_exp_shared_accum(a,m))c3_score_end_shared_center(&score,f.roi_sum);else if(sample)c3_score_end_frame(&score);
-      if(sample){c3_score_end_frame(&ref);assert(score.count==score_points[m]);assert(score.count==ref.count&&score.sum==ref.sum&&score.score==ref.score);assert(score.count==oracle_count&&score.sum==oracle_score_sum);if(k==5)assert(oracle_score_sum==80u*48u*((C3_FOCUS_GREEN||C3_FOCUS_COLOR)?126u:124u));if(k==6)assert(oracle_score_sum==80u*48u*(C3_FOCUS_COLOR_FAST?126u:C3_FOCUS_COLOR?124u:C3_FOCUS_GREEN?0u:30u));if(k==7)assert(oracle_score_sum==80u*48u*(C3_FOCUS_COLOR_FAST?126u:C3_FOCUS_COLOR?124u:C3_FOCUS_GREEN?0u:14u));if(k==8)assert(oracle_score_sum==80u*48u*(C3_FOCUS_COLOR_FAST?126u:C3_FOCUS_COLOR?124u:C3_FOCUS_GREEN?24u:0u));}
+      if(sample){c3_score_end_frame(&ref);assert(score.count==score_points[m]);assert(score.count==ref.count&&score.sum==ref.sum&&score.score==ref.score);assert(score.count==oracle_count&&score.sum==oracle_score_sum);if(k==5)assert(oracle_score_sum==80u*48u*((C3_FOCUS_GREEN||C3_FOCUS_COLOR)?126u:124u));if(k==6)assert(oracle_score_sum==80u*48u*(C3_FOCUS_COLOR_FAST?126u:C3_FOCUS_COLOR?124u:C3_FOCUS_GREEN?0u:30u));if(k==7)assert(oracle_score_sum==80u*48u*(C3_FOCUS_COLOR_FAST?126u:C3_FOCUS_COLOR?124u:C3_FOCUS_GREEN?0u:14u));if(k==8)assert(oracle_score_sum==80u*48u*(C3_FOCUS_COLOR_FAST?126u:C3_FOCUS_COLOR?124u:C3_FOCUS_GREEN?24u:0u));if(k==9 && C3_FOCUS_COLOR_565)assert(oracle_score_sum==80u*48u*6u);if(k==9 && C3_FOCUS_COLOR_FAST && !C3_FOCUS_COLOR_565)assert(oracle_score_sum==0u);}
       else {assert(score.count==0&&score.sum==0&&score.score==ref.score);}
       if(sample)c3_score_end_frame(&solo);
       assert(solo.sum==score.sum&&solo.count==score.count&&solo.score==score.score);
@@ -241,6 +267,6 @@ int main(void){
  }
  c3_settings_t s;c3_settings_defaults(&s);for(unsigned a=0;a<4;a++){s.peak_area=a;c3_settings_record_t r;c3_settings_make_record(&r,&s,17);assert(c3_settings_record_valid(&r)&&r.data.peak_area==a);}
  s.peak_area=4;assert(!c3_settings_valid(&s));
- printf("PASS v203: %u frames / %u rows, FULL SP highlight matches oracle, score OFF/ON, 8 overlay configs x 9 patterns, exact 15264 samples, independent/shared score and CPU/DMA output parity; 65536 luma/grid values\n",frames,rows);
+ printf("PASS v203: %u frames / %u rows, FULL SP highlight matches oracle, score OFF/ON, 8 overlay configs x 10 patterns, exact 15264 samples, independent/shared score and CPU/DMA output parity; 65536 luma/grid values\n",frames,rows);
  return 0;
 }
