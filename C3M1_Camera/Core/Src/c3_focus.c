@@ -97,7 +97,13 @@ uint8_t c3_score_row_active(uint8_t mode, uint16_t y)
 }
 /* Exact factorization of (4*R5 + 5*G6 + 2*B5)/8. Divide only after
  * summing both bytes: no rounding of individual color contributions. */
-const uint16_t c3_luma_hi[256] = {
+#if C3_FOCUS_RGB_RAM
+/* Keep the initialized lookup data in SRAM even with full LTO. */
+#define C3_LUMA_TABLE __attribute__((section(".data.c3_focus_lut"), aligned(4)))
+#else
+#define C3_LUMA_TABLE const
+#endif
+C3_LUMA_TABLE uint16_t c3_luma_hi[256] = {
     0, 40, 80, 120, 160, 200, 240, 280, 4, 44, 84, 124, 164, 204, 244, 284,
     8, 48, 88, 128, 168, 208, 248, 288, 12, 52, 92, 132, 172, 212, 252, 292,
     16, 56, 96, 136, 176, 216, 256, 296, 20, 60, 100, 140, 180, 220, 260, 300,
@@ -115,7 +121,7 @@ const uint16_t c3_luma_hi[256] = {
     112, 152, 192, 232, 272, 312, 352, 392, 116, 156, 196, 236, 276, 316, 356, 396,
     120, 160, 200, 240, 280, 320, 360, 400, 124, 164, 204, 244, 284, 324, 364, 404,
 };
-const uint8_t c3_luma_lo[256] = {
+C3_LUMA_TABLE uint8_t c3_luma_lo[256] = {
     0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30,
     32, 34, 36, 38, 40, 42, 44, 46, 48, 50, 52, 54, 56, 58, 60, 62,
     5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27, 29, 31, 33, 35,
@@ -133,12 +139,13 @@ const uint8_t c3_luma_lo[256] = {
     35, 37, 39, 41, 43, 45, 47, 49, 51, 53, 55, 57, 59, 61, 63, 65,
     67, 69, 71, 73, 75, 77, 79, 81, 83, 85, 87, 89, 91, 93, 95, 97,
 };
+#undef C3_LUMA_TABLE
 static inline __attribute__((always_inline)) uint8_t score_luma(const uint8_t *p)
 {
 #if C3_FOCUS_GREEN
     return c3_green_luma(p);
 #else
-    return (uint8_t)((c3_luma_hi[p[0]] + c3_luma_lo[p[1]]) >> 3u);
+    return c3_luma_at(p);
 #endif
 }
 /* Legacy exact RGB luma test helper, even in GREEN A/B. */

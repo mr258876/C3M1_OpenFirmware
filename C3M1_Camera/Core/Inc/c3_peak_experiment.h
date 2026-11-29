@@ -17,16 +17,16 @@
 #if C3_PEAK_SP_CENTER_W != 160 && C3_PEAK_SP_CENTER_W != 224 && C3_PEAK_SP_CENTER_W != 256
 #error invalid sparse center width
 #endif
-#if C3_PEAK_SP_CENTER_W != 160 && (C3_PEAK_EXPERIMENT != 4 || !C3_FOCUS_GREEN)
-#error expanded sparse center requires GREEN FAST/SP22
+#if C3_PEAK_SP_CENTER_W != 160 && (C3_PEAK_EXPERIMENT != 4 || !(C3_FOCUS_GREEN || C3_FOCUS_RGB_RAM))
+#error expanded sparse center requires GREEN or RGB RAM FAST/SP22
 #endif
 #define C3_PEAK_SP_CENTER_H (C3_PEAK_SP_CENTER_W*3u/4u)
 #define C3_PEAK_SP_X0 ((C3_FOCUS_W-C3_PEAK_SP_CENTER_W)/2u)
 #define C3_PEAK_SP_X1 (C3_PEAK_SP_X0+C3_PEAK_SP_CENTER_W)
 #define C3_PEAK_SP_Y0 ((C3_FOCUS_HEIGHT-C3_PEAK_SP_CENTER_H)/2u)
 #define C3_PEAK_SP_Y1 (C3_PEAK_SP_Y0+C3_PEAK_SP_CENTER_H)
-#if C3_PEAK_FULL_SP_ONLY && (C3_PEAK_EXPERIMENT != 4 || !C3_FOCUS_GREEN)
-#error full sparse only requires GREEN SP22
+#if C3_PEAK_FULL_SP_ONLY && (C3_PEAK_EXPERIMENT != 4 || !(C3_FOCUS_GREEN || C3_FOCUS_RGB_RAM))
+#error full sparse only requires GREEN or RGB RAM SP22
 #endif
 #if C3_SCORE_FULL_SP_ONLY && !C3_PEAK_FULL_SP_ONLY
 #error unified score requires FULL SP-only peak

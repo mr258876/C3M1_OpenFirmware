@@ -4,6 +4,9 @@
 #ifndef C3_FOCUS_GREEN
 #define C3_FOCUS_GREEN 0
 #endif
+#ifndef C3_FOCUS_RGB_RAM
+#define C3_FOCUS_RGB_RAM 0
+#endif
 static inline __attribute__((always_inline)) uint8_t c3_green_luma(const uint8_t *p)
 { return (uint8_t)(((p[0]&7u)<<3)|(p[1]>>5)); }
 
@@ -22,8 +25,11 @@ enum {
 #ifndef C3_SCORE_FULL_SP_ONLY
 #define C3_SCORE_FULL_SP_ONLY 0
 #endif
-#if C3_SCORE_FULL_SP_ONLY && !C3_FOCUS_GREEN
-#error unified full sparse score requires GREEN
+#if C3_SCORE_FULL_SP_ONLY && !(C3_FOCUS_GREEN || C3_FOCUS_RGB_RAM)
+#error unified full sparse score requires matched GREEN or RGB RAM luma
+#endif
+#if C3_FOCUS_RGB_RAM && (!C3_SCORE_FULL_SP_ONLY || C3_FOCUS_GREEN)
+#error RGB RAM luma requires unified full sparse score and excludes GREEN
 #endif
 /* Keep persisted v6 enum values. Any previous valid non-OFF setting is ON. */
 static inline uint8_t c3_score_effective_mode(uint8_t mode)
@@ -83,9 +89,15 @@ void c3_score_begin_frame(c3_score_t *s, uint8_t mode);
 /* Full sampling on alternate rendered frames unless peaking supplies the
  * score for free; sparse sampling every rendered frame. */
 uint8_t c3_score_schedule_frame(c3_score_t *s, uint8_t mode, uint8_t shared);
-/* Single exact luma LUT shared by independent score and peak renderer. */
+/* Exact RGB luma LUT shared by independent score and peak renderer.
+ * In RGB RAM builds the initialized tables are copied to SRAM by startup. */
+#if C3_FOCUS_RGB_RAM
+extern uint16_t c3_luma_hi[256];
+extern uint8_t c3_luma_lo[256];
+#else
 extern const uint16_t c3_luma_hi[256];
 extern const uint8_t c3_luma_lo[256];
+#endif
 static inline __attribute__((always_inline)) uint8_t c3_luma_at(const uint8_t *p)
 {
     return (uint8_t)((c3_luma_hi[p[0]] + c3_luma_lo[p[1]]) >> 3u);
