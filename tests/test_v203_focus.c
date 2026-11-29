@@ -23,6 +23,17 @@ static unsigned rgb_component(uint16_t p,unsigned c){
  return c==0?2u*((p>>11)&31u):c==1?(p>>5)&63u:2u*(p&31u);
 }
 static unsigned rgb_edge(uint16_t a,uint16_t b,uint16_t c){
+#if C3_FOCUS_COLOR_FAST
+ unsigned dx=0,dy=0;
+ for(unsigned i=0;i<3;i++){
+    int v=(int)(rgb_component(a,i)>>2);
+    unsigned x=__builtin_abs(v-(int)(rgb_component(b,i)>>2));
+    unsigned y=__builtin_abs(v-(int)(rgb_component(c,i)>>2));
+    if(x>dx)dx=x;
+    if(y>dy)dy=y;
+ }
+ return (dx*63u+7u)/15u+(dy*63u+7u)/15u;
+#else
  unsigned best=0;
  for(unsigned i=0;i<3;i++){
     int v=(int)rgb_component(a,i);
@@ -30,6 +41,7 @@ static unsigned rgb_edge(uint16_t a,uint16_t b,uint16_t c){
     if(d>best)best=d;
  }
  return best;
+#endif
 }
 #endif
 static unsigned edge(unsigned x,unsigned y,unsigned sp){
@@ -106,6 +118,18 @@ static void render(uint8_t *out,unsigned y,unsigned area,c3_focus_t *f,unsigned 
  assert(cursor==640);
 }
 int main(void){
+#if C3_FOCUS_COLOR_FAST
+ c3_color_fast_init();
+ /* Exhaust all 4096^2 pairs independently of the table generation. */
+ for(unsigned a=0;a<4096;++a)for(unsigned b=0;b<4096;++b){
+    uint16_t ca=(uint16_t)(((a&0xf00u)<<4)|((a&0x0f0u)<<3)|((a&0x00fu)<<1));
+    uint16_t cb=(uint16_t)(((b&0xf00u)<<4)|((b&0x0f0u)<<3)|((b&0x00fu)<<1));
+    uint8_t pa[2]={(uint8_t)(ca>>8),(uint8_t)ca},pb[2]={(uint8_t)(cb>>8),(uint8_t)cb};
+    uint32_t p=c3_color_pack(pa),q=c3_color_pack(pb);
+    assert(c3_color_edge(p,q,p)==rgb_edge(ca,cb,ca));
+ }
+ puts("PASS RGB444: all 16,777,216 ordered color pairs");
+#endif
  unsigned frames=0,rows=0;
  static const unsigned score_points[]={0,0,0,0,15264};
  assert(C3_SCORE_FULL_SP_ONLY && C3_SCORE_SP_COUNT==15264 && C3_PEAK_FULL_SP_ONLY);
@@ -137,7 +161,11 @@ int main(void){
     uint8_t p[2]={(uint8_t)(i>>8),(uint8_t)i};assert(c3_luma_at(p)==lum(i));assert(c3_green_luma(p)==((i>>5)&63u));assert(c3_peak_dense_luma(p)==peak_lum(i,0));assert(c3_peak_exp_luma(p)==peak_lum(i,1));
 #if C3_FOCUS_COLOR
     uint32_t packed=c3_color_pack(p);
+#if C3_FOCUS_COLOR_FAST
+    assert(packed==((rgb_component(i,0)>>2)<<10 | (rgb_component(i,1)>>2)<<5 | (rgb_component(i,2)>>2)));
+#else
     assert(packed==(rgb_component(i,0)|(rgb_component(i,1)<<8)|(rgb_component(i,2)<<16)));
+#endif
     assert(c3_color_visible(packed)==visible(i,1));
     uint16_t a=(uint16_t)rnd(),b=(uint16_t)rnd();
     uint8_t pa[2]={(uint8_t)(a>>8),(uint8_t)a},pb[2]={(uint8_t)(b>>8),(uint8_t)b};
@@ -204,7 +232,7 @@ int main(void){
       c3_focus_end_frame_area(&f,c3_peak_exp_roi_count(a));
       if(a<2&&C3_PEAK_EXPERIMENT!=3&&C3_PEAK_EXPERIMENT!=4){c3_focus_end_frame(&old);assert(f.score==old.score&&f.threshold==old.threshold);}
       if(shared&&!c3_peak_exp_shared_accum(a,m))c3_score_end_shared_center(&score,f.roi_sum);else if(sample)c3_score_end_frame(&score);
-      if(sample){c3_score_end_frame(&ref);assert(score.count==score_points[m]);assert(score.count==ref.count&&score.sum==ref.sum&&score.score==ref.score);assert(score.count==oracle_count&&score.sum==oracle_score_sum);if(k==5)assert(oracle_score_sum==80u*48u*((C3_FOCUS_GREEN||C3_FOCUS_COLOR)?126u:124u));if(k==6)assert(oracle_score_sum==80u*48u*(C3_FOCUS_COLOR?124u:C3_FOCUS_GREEN?0u:30u));if(k==7)assert(oracle_score_sum==80u*48u*(C3_FOCUS_COLOR?124u:C3_FOCUS_GREEN?0u:14u));if(k==8)assert(oracle_score_sum==80u*48u*(C3_FOCUS_COLOR?124u:C3_FOCUS_GREEN?24u:0u));}
+      if(sample){c3_score_end_frame(&ref);assert(score.count==score_points[m]);assert(score.count==ref.count&&score.sum==ref.sum&&score.score==ref.score);assert(score.count==oracle_count&&score.sum==oracle_score_sum);if(k==5)assert(oracle_score_sum==80u*48u*((C3_FOCUS_GREEN||C3_FOCUS_COLOR)?126u:124u));if(k==6)assert(oracle_score_sum==80u*48u*(C3_FOCUS_COLOR_FAST?126u:C3_FOCUS_COLOR?124u:C3_FOCUS_GREEN?0u:30u));if(k==7)assert(oracle_score_sum==80u*48u*(C3_FOCUS_COLOR_FAST?126u:C3_FOCUS_COLOR?124u:C3_FOCUS_GREEN?0u:14u));if(k==8)assert(oracle_score_sum==80u*48u*(C3_FOCUS_COLOR_FAST?126u:C3_FOCUS_COLOR?124u:C3_FOCUS_GREEN?24u:0u));}
       else {assert(score.count==0&&score.sum==0&&score.score==ref.score);}
       if(sample)c3_score_end_frame(&solo);
       assert(solo.sum==score.sum&&solo.count==score.count&&solo.score==score.score);

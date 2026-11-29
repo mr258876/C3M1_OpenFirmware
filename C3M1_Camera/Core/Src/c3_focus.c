@@ -7,6 +7,9 @@ c3_focus_t c3_focus_state;
 
 void c3_focus_reset(c3_focus_t *s)
 {
+#if C3_FOCUS_COLOR_FAST
+    c3_color_fast_init();
+#endif
     memset(s, 0, sizeof(*s));
     s->threshold = 24u;
 }
@@ -46,6 +49,9 @@ c3_score_t c3_score_state;
 
 void c3_score_reset(c3_score_t *s)
 {
+#if C3_FOCUS_COLOR_FAST
+    c3_color_fast_init();
+#endif
     memset(s, 0, sizeof(*s));
 }
 void c3_score_begin_frame(c3_score_t *s, uint8_t mode)
@@ -140,7 +146,47 @@ C3_LUMA_TABLE uint8_t c3_luma_lo[256] = {
     67, 69, 71, 73, 75, 77, 79, 81, 83, 85, 87, 89, 91, 93, 95, 97,
 };
 #undef C3_LUMA_TABLE
-#if C3_FOCUS_COLOR
+#if C3_FOCUS_COLOR_FAST
+/* Only the 256-byte input conversion table is stored in the image.
+ * Generate the larger distance table once in BSS, outside preview. */
+__attribute__((section(".data.c3_focus_color"), aligned(4)))
+uint8_t c3_color_fast_lo[256] = {
+    0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7,
+    8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13, 14, 14, 15, 15,
+    0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7,
+    8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13, 14, 14, 15, 15,
+    0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7,
+    8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13, 14, 14, 15, 15,
+    0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7,
+    8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13, 14, 14, 15, 15,
+    32, 32, 33, 33, 34, 34, 35, 35, 36, 36, 37, 37, 38, 38, 39, 39,
+    40, 40, 41, 41, 42, 42, 43, 43, 44, 44, 45, 45, 46, 46, 47, 47,
+    32, 32, 33, 33, 34, 34, 35, 35, 36, 36, 37, 37, 38, 38, 39, 39,
+    40, 40, 41, 41, 42, 42, 43, 43, 44, 44, 45, 45, 46, 46, 47, 47,
+    32, 32, 33, 33, 34, 34, 35, 35, 36, 36, 37, 37, 38, 38, 39, 39,
+    40, 40, 41, 41, 42, 42, 43, 43, 44, 44, 45, 45, 46, 46, 47, 47,
+    32, 32, 33, 33, 34, 34, 35, 35, 36, 36, 37, 37, 38, 38, 39, 39,
+    40, 40, 41, 41, 42, 42, 43, 43, 44, 44, 45, 45, 46, 46, 47, 47,
+};
+_Alignas(4) uint8_t c3_color_dist[C3_COLOR_DIST_COUNT];
+void c3_color_fast_init(void)
+{
+    static uint8_t ready;
+    if(ready)return;
+    for(unsigned i=0;i<C3_COLOR_DIST_COUNT;++i){
+        unsigned d=i+15u*32u+15u;
+        unsigned r=d>>10;
+        unsigned g=(unsigned)__builtin_abs((int)((d>>5)&31u)-15);
+        unsigned b=(unsigned)__builtin_abs((int)(d&31u)-15);
+        unsigned max=r>g?r:g;
+        if(b>max)max=b;
+        /* Scale 0..15 to 0..63, rounded. Invalid lane combinations are
+         * unreachable from two valid packed colors. */
+        c3_color_dist[i]=(uint8_t)((max*63u+7u)/15u);
+    }
+    ready=1u;
+}
+#elif C3_FOCUS_COLOR
 /* Precompute exact lane expansion, copied to SRAM by startup. R/B are
  * doubled to 6-bit scale; G retains all six bits. */
 __attribute__((section(".data.c3_focus_color"), aligned(4)))

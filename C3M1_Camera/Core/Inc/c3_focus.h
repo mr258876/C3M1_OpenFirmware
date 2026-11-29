@@ -10,6 +10,12 @@
 #ifndef C3_FOCUS_COLOR
 #define C3_FOCUS_COLOR 0
 #endif
+#ifndef C3_FOCUS_COLOR_FAST
+#define C3_FOCUS_COLOR_FAST 0
+#endif
+#if C3_FOCUS_COLOR_FAST && !C3_FOCUS_COLOR
+#error fast color gradients require color mode
+#endif
 #if C3_FOCUS_COLOR && !C3_FOCUS_RGB_RAM
 #error color gradients require the unified RGB SRAM build
 #endif
@@ -70,7 +76,9 @@ static inline uint8_t c3_score_effective_mode(uint8_t mode)
 #define C3_FOCUS_ROI_AREA ((C3_FOCUS_ROI_X1-C3_FOCUS_ROI_X0) * (C3_FOCUS_ROI_Y1-C3_FOCUS_ROI_Y0))
 
 typedef struct {
-#if C3_FOCUS_COLOR
+#if C3_FOCUS_COLOR_FAST
+    union { uint8_t prev_row[C3_FOCUS_W]; uint16_t color_prev[C3_FOCUS_W/2u]; };
+#elif C3_FOCUS_COLOR
     union { uint8_t prev_row[C3_FOCUS_W]; uint32_t color_prev[C3_FOCUS_W/2u]; };
 #else
     uint8_t prev_row[C3_FOCUS_W];
@@ -88,7 +96,9 @@ extern c3_focus_t c3_focus_state;
  * and ROI accumulator. Sample original sensor rows, not LCD overlays.
  * The separate luma row also permits mismatched score and peaking regions. */
 typedef struct {
-#if C3_FOCUS_COLOR
+#if C3_FOCUS_COLOR_FAST
+    union { uint8_t prev_row[C3_FOCUS_W]; uint16_t color_prev[C3_FOCUS_W/2u]; };
+#elif C3_FOCUS_COLOR
     union { uint8_t prev_row[C3_FOCUS_W]; uint32_t color_prev[C3_FOCUS_W/2u]; };
 #else
     uint8_t prev_row[C3_FOCUS_W];
@@ -116,7 +126,37 @@ static inline __attribute__((always_inline)) uint8_t c3_luma_at(const uint8_t *p
 {
     return (uint8_t)((c3_luma_hi[p[0]] + c3_luma_lo[p[1]]) >> 3u);
 }
-#if C3_FOCUS_COLOR
+#if C3_FOCUS_COLOR_FAST
+/* RGB444 with one guard bit between channels. The largest possible
+ * packed difference is 15*(1024+32+1)=15855. Global sign symmetry
+ * permits one byte per non-negative difference, not 32768 entries. */
+#define C3_COLOR_DIST_COUNT 15856u
+extern uint8_t c3_color_dist[C3_COLOR_DIST_COUNT];
+extern uint8_t c3_color_fast_lo[256];
+void c3_color_fast_init(void);
+static inline __attribute__((always_inline)) uint32_t c3_color_pack(const uint8_t *p)
+{
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+    uint16_t v;
+    __builtin_memcpy(&v,p,2);
+    return ((uint32_t)(v&0xf7u)<<6) | c3_color_fast_lo[v>>8];
+#else
+    return ((uint32_t)(p[0]&0xf7u)<<6) | c3_color_fast_lo[p[1]];
+#endif
+}
+static inline __attribute__((always_inline)) unsigned c3_color_edge(uint32_t p,uint32_t left,uint32_t up)
+{
+    /* The maximum is taken independently per spatial direction. This
+     * avoids cancellation even when horizontal/vertical hues differ. */
+    unsigned dx=(unsigned)__builtin_abs((int)p-(int)left);
+    unsigned dy=(unsigned)__builtin_abs((int)p-(int)up);
+    return c3_color_dist[dx]+c3_color_dist[dy];
+}
+static inline __attribute__((always_inline)) uint8_t c3_color_visible(uint32_t p)
+{
+    return p!=0u;
+}
+#elif C3_FOCUS_COLOR
 /* RGB565 -> three 6-bit channels in separate byte lanes (R,G,B).
  * The guard bit in each lane prevents cross-channel borrows. */
 extern uint32_t c3_color_hi[256], c3_color_lo[256];

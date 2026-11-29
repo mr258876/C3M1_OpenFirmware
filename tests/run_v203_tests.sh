@@ -4,11 +4,11 @@ cd "$(dirname "$0")/.."
 O=$(mktemp -d);trap 'rm -rf "$O"' EXIT
 P=C3M1_Camera/Core
 F=(-std=c11 -O2 -Wall -Wextra -Werror -DC3_SCORE_FULL_SP_ONLY=1 -DC3_PEAK_FULL_SP_ONLY=1 -DC3_PEAK_EXPERIMENT=4 -DC3_PEAK_SP_CENTER_W=256 -I"$P/Inc")
-for mode in GREEN LUMA COLOR; do
-    green=0; rgb=1; color=0
-    case "$mode" in GREEN) green=1; rgb=0;; COLOR) color=1;; esac
+for mode in GREEN LUMA COLOR FAST; do
+    green=0; rgb=1; color=0; fast=0
+    case "$mode" in GREEN) green=1; rgb=0;; COLOR) color=1;; FAST) color=1; fast=1;; esac
     echo "Focus regression: $mode"
-    cc "${F[@]}" -DC3_FOCUS_GREEN=$green -DC3_FOCUS_RGB_RAM=$rgb -DC3_FOCUS_COLOR=$color -DEXPECT_SP_W=256 tests/test_v203_focus.c "$P"/Src/{c3_focus,c3_settings}.c -o "$O/roi"
+    cc "${F[@]}" -DC3_FOCUS_GREEN=$green -DC3_FOCUS_RGB_RAM=$rgb -DC3_FOCUS_COLOR=$color -DC3_FOCUS_COLOR_FAST=$fast -DEXPECT_SP_W=256 tests/test_v203_focus.c "$P"/Src/{c3_focus,c3_settings}.c -o "$O/roi"
     "$O/roi"
 done
 F+=(-DC3_FOCUS_GREEN=1)
