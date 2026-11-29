@@ -1,3 +1,6 @@
+/* Copyright (C) 2026 mr258876
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
 #include "c3_battery.h"
 
 uint16_t c3_battery_raw_to_mv(uint16_t raw12)
@@ -61,7 +64,6 @@ void c3_battery_format(char out[16], uint16_t mv)
     out[i++]='%'; out[i]=0;
 }
 
-#ifndef C3_BATTERY_HOST_TEST
 #include "stm32f1xx_hal.h"
 
 /* Lazy ADC1 init: the first read can occur after the first preview frame.
@@ -119,4 +121,3 @@ uint8_t c3_battery_read_mv(uint16_t *mv)
     *mv=c3_battery_raw_to_mv((uint16_t)((total+4u)/8u));
     return 1u;
 }
-#endif

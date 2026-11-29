@@ -7,7 +7,7 @@ Copyright (C) 2026 mr258876 · AGPL-3.0-only. See [LICENSE](LICENSE) and [THIRD_
 
 `main` is the single production firmware (v0.2.22, ACR8 F2). Run `bash build.sh` from the repository root. Clang 17, LLD, `llvm-objcopy`, Cortex-M3 Thumb, freestanding C11, full LTO, explicit `-munaligned-access` and `-Os` are the baseline; the camera translation unit uses `-O3`. The linker reserves 508 KiB for code and 64 KiB for RAM. Build products belong in `build/`.
 
-The `dev` branch preserves experimental configurations and host fixtures. The production tree retains the exact compilation units and fixed compiler/linker arguments of the verified `dev` RGB565 build; `build.sh` is the single fixed recipe. Do not simplify conditionals, reorder objects, or strip inactive source from compiled units without verifying binary parity or measuring performance on hardware. Keep historical build scripts and unrelated experiments on `dev`. The CI workflow builds both branches using LLVM 17; verify uploaded artifacts before publishing a release.
+The `dev` branch preserves the pre-cleanup experimental configurations and host tests. Its build scripts and test fixtures match that snapshot. Keep future experiments on `dev`; port validated changes to the production tree rather than restoring every historical compile-time switch. Keep experimental snapshots out of the main branch. The CI workflow builds both branches using LLVM 17; verify uploaded artifacts before publishing a release.
 
 ## Source map
 
@@ -17,7 +17,7 @@ The `dev` branch preserves experimental configurations and host fixtures. The pr
 | Board and interrupts | `Inc/c3_board_pins.h`, `Src/gpio.c`, `Src/stm32f1xx_it.c`, `Src/fsmc.c`, `Src/sdio.c` |
 | Sensor / FIFO / preview | `Src/c3_camera.c`, `Src/c3_fifo_dma_live.inc`, `Src/c3_frame_sched.c`, `Inc/c3_fifo_dma_live_plan.h`, `Inc/c3_preview_dma_render.h` |
 | LCD and graphics | `Src/c3_lcd.c`, `Src/c3_lcd_dma.c`, `Src/c3_osd.c`, `Src/c3_font.c`, `Inc/c3_preview_*` |
-| Focus assistance | `Src/c3_focus.c`, `Inc/c3_peak_experiment.h` |
+| Focus assistance | `Src/c3_focus.c`, `Inc/c3_peaking.h` |
 | Exposure and magnification | `Src/c3_exposure.c`, `Src/c3_shutter_timing.c`, `Src/c3_meter.c`, `Src/c3_zoom.c` |
 | Capture and storage | `Src/c3_storage.c`, `Src/c3_capture_recovery.c`, `Src/c3_dng.c`, `Src/c3_bmp.c`, `Src/c3_sd_dma_write.c` |
 | Photo display | `Src/c3_playback.c`, `Src/c3_play_decode.c`, `Inc/c3_postshot.h` |
@@ -67,4 +67,4 @@ Retain the attribution and license attached to the bitmap subset and vendor depe
 
 ## Verification checklist
 
-For code changes, build the target, check `c3m1.map` against Flash/RAM limits, and inspect changes to timing-sensitive generated instructions. Run `bash tests/run_focus_tests.sh`. Check binary parity against the hardware-validated development build before publishing a release. For sensor, FIFO or SD changes, test on hardware: cold boot, all exposure modes, 1X/4X, normal and low light, image orientation and colors, repeated BMP/DNG saves, interrupted SD writes, playback, and both post-shot options. Check language/reset behavior and Flash retention when changing settings. Record measured FPS and error codes alongside the change. Keep generated binaries and local test images out of source commits.
+For code changes, build the target, check `c3m1.map` against Flash/RAM limits, and inspect changes to timing-sensitive generated instructions. Run the relevant `dev` host tests or adapt those fixtures to the new interfaces. For sensor, FIFO or SD changes, test on hardware: cold boot, all exposure modes, 1X/4X, normal and low light, image orientation and colors, repeated BMP/DNG saves, interrupted SD writes, playback, and both post-shot options. Check language/reset behavior and Flash retention when changing settings. Record measured FPS and error codes alongside the change. Keep generated binaries and local test images out of source commits.

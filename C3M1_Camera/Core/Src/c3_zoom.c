@@ -1,3 +1,6 @@
+/* Copyright (C) 2026 mr258876
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
 #include "c3_zoom.h"
 
 c3_zoom_window_t c3_zoom_window(uint8_t zoom4x)

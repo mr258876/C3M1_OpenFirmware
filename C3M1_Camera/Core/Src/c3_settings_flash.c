@@ -1,3 +1,6 @@
+/* Copyright (C) 2026 mr258876
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
 #include "c3_settings.h"
 #include "stm32f1xx_hal.h"
 #include <stddef.h>
@@ -75,7 +78,6 @@ uint8_t c3_settings_flash_save(const c3_settings_t *settings)
     return c3_settings_record_valid(&verify);
 }
 
-#if C3_LANGUAGE_SETUP
 uint8_t c3_settings_flash_confirm_language(c3_settings_t *settings, uint8_t zh)
 {
     if (!c3_settings_valid(settings) || zh > 1u) return 0u;
@@ -85,4 +87,3 @@ uint8_t c3_settings_flash_confirm_language(c3_settings_t *settings, uint8_t zh)
     *settings = next;
     return 1u;
 }
-#endif

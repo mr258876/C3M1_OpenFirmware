@@ -1,3 +1,6 @@
+/* Copyright (C) 2026 mr258876
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
 #ifndef C3_CAPTURE_RECOVERY_H
 #define C3_CAPTURE_RECOVERY_H
 

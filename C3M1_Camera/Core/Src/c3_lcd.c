@@ -1,3 +1,6 @@
+/* Copyright (C) 2026 mr258876
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
 /* ST7789V3, 8-bit 8080 / FSMC bank4, CD=PG0/FSMC_A10.
  * Use byte writes on both ports. A legacy 16-bit memory-mapped LCD struct
  * will NOT work correctly on the production C3M1 PCB.

@@ -1,3 +1,6 @@
+/* Copyright (C) 2026 mr258876
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
 #ifndef C3_BOARD_PINS_H
 #define C3_BOARD_PINS_H
 /* C3M1 PRODUCTION SCHEMATIC: 主板电路图.pdf, board1 updated 2026-05-22;
