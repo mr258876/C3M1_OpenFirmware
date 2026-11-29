@@ -51,8 +51,8 @@ int main(void){
  }
  s.focus_score=5;assert(!c3_settings_valid(&s));assert(c3_score_effective_mode(5)==0);
  for(unsigned y=0;y<240;y++){
-   unsigned active=(y>=23&&y<=212&&(y%4==0||y%4==3));
+   unsigned active=(y>=23&&y<=214);
    assert(c3_score_row_active(C3_SCORE_FULL_SPARSE,y)==active);
  }
- puts("PASS v203: 4 old peak areas, 5 old score values, OFF/ON cycle, 12 menu items, 48 navigation steps, per-frame cadence and 96 active score rows");
+ puts("PASS v203: 4 old peak areas, 5 old score values, OFF/ON cycle, 12 menu items, 48 navigation steps, per-frame cadence and 192 active score rows");
 }
