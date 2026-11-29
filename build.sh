@@ -15,6 +15,7 @@ I=( -I"$P/Core/Inc" -I"$P/FATFS/App" -I"$P/FATFS/Target"
 CFLAGS=( --target=arm-none-eabi
   -mcpu=cortex-m3
   -mthumb
+  -munaligned-access
   -std=gnu11
   -Os
   -g
@@ -120,7 +121,7 @@ for file in "${FILES[@]}" "$PWD/compat/runtime.c" "$P/Core/Startup/startup_stm32
   fi
   objects+=("$obj")
 done
-"$CC" --target=arm-none-eabi -mcpu=cortex-m3 -mthumb -nostdlib -fuse-ld=lld \
+"$CC" --target=arm-none-eabi -mcpu=cortex-m3 -mthumb -munaligned-access -nostdlib -fuse-ld=lld \
   -flto=full -Wl,--lto-O2 -Wl,--gc-sections -Wl,-Map="$O/c3m1.map" -Wl,--print-memory-usage \
   -T linker_lld.ld "${objects[@]}" -o "$O/c3m1.elf"
 "$OBJCOPY" -O binary "$O/c3m1.elf" "$O/c3m1.bin"

@@ -5,7 +5,7 @@ Copyright (C) 2026 mr258876 · AGPL-3.0-only. See [LICENSE](LICENSE) and [THIRD_
 
 ## Baseline and workflow
 
-`main` is the single production firmware (v0.2.22, ACR8 F2). Run `bash build.sh` from the repository root. Clang 17, LLD, `llvm-objcopy`, Cortex-M3 Thumb, freestanding C11, full LTO and `-Os` are the baseline; the camera translation unit uses `-O3`. The linker reserves 508 KiB for code and 64 KiB for RAM. Build products belong in `build/`.
+`main` is the single production firmware (v0.2.22, ACR8 F2). Run `bash build.sh` from the repository root. Clang 17, LLD, `llvm-objcopy`, Cortex-M3 Thumb, freestanding C11, full LTO, explicit `-munaligned-access` and `-Os` are the baseline; the camera translation unit uses `-O3`. The linker reserves 508 KiB for code and 64 KiB for RAM. Build products belong in `build/`.
 
 The `dev` branch preserves the pre-cleanup experimental configurations and host tests. Its build scripts and test fixtures match that snapshot. Keep future experiments on `dev`; port validated changes to the production tree rather than restoring every historical compile-time switch. Keep experimental snapshots out of the main branch. The CI workflow builds both branches using LLVM 17; verify uploaded artifacts before publishing a release.
 
@@ -34,6 +34,7 @@ The sensor driver lives in `Drivers/BSP/OV7725`; the SD block-device integration
 - Boot uses 500 ms LCD and 1000 ms sensor power-settle windows with overlap. SCCB uses the validated floating-input receive path and a 50 µs per-edge delay. Preserve the reset and readback sequence when changing these timings.
 - The preview scheduler owns the AL422B ring across VSYNC events. Keep write-pointer resets outside the ISR, keep interrupts short, and rearm the ring after a failed DMA transfer. DMA1 Channel 2 reads GPIOG; TIM3 generates RCLK at 72 MHz/14, TIM4 limits each four-row burst. DMA2 Channel 1 sends LCD data. SDIO uses DMA2 Channel 4 for transmit. Keep peripheral polling outside active FIFO DMA transfers.
 - A preview block contains 2,560 FIFO bytes; its nominal transfer budget is about 498 µs. Preserve the 16-bit GPIO input packing and MSB-first RGB565 LCD order. CPU fallback is part of production recovery, not diagnostic code.
+- Keep `-munaligned-access` explicit at compile and LTO link. The validated renderer uses normal-memory halfword pixel loads and word stores for expanded highlights; strict-alignment codegen splits them into byte accesses. Verify `Tag_CPU_unaligned_access: v6` in the ELF. Retain the original RGB565 gradient hot loop: the experimental span rewrite was slower on hardware.
 - Peak gradients use original RGB565 pixels on a fixed 2×2 grid with 2×2 highlight expansion. Both score paths use all 15,264 samples. The gradient sums the largest normalized absolute channel difference in each spatial direction; a 258,016 B distance table in Flash and a 512 B conversion table in SRAM preserve native RGB565 precision. Python 3 generates the distance table at build time. The adaptive threshold ROI is central 160×120; retain clamp(16+2*mean,22,55) and sensitivity offsets +8/0/-8. Never feed overlay pixels back to gradient computation.
 
 ## Exposure and file integrity
