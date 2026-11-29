@@ -33,7 +33,10 @@ I=( -I"$P/Core/Inc" -I"$P/FATFS/App" -I"$P/FATFS/Target"
     -I"$P/Drivers/CMSIS/Device/ST/STM32F1xx/Include"
     -I"$P/Drivers/CMSIS/Include"
     -I"$HERE/compat")
-CFLAGS=( --target=arm-none-eabi -mcpu=cortex-m3 -mthumb -std=gnu11
+# Match the hardware-validated Clang 17.0.0 build: Cortex-M3 permits
+# unaligned LDRH/STRH/LDR/STR in normal memory. Without this explicit flag,
+# some Clang packages split RGB565 memcpy into byte accesses.
+CFLAGS=( --target=arm-none-eabi -mcpu=cortex-m3 -mthumb -munaligned-access -std=gnu11
          -Os -g -ffunction-sections -fdata-sections -ffreestanding -fno-builtin
          -DSTM32F103xE -DUSE_HAL_DRIVER -Wno-unused-parameter )
 case "${C3_DMA_UNPACK:-0}" in
@@ -565,7 +568,7 @@ if [[ "${C3_LTO:-1}" == "1" ]]; then
   # Same link optimization in O2+LTO and O3+LTO: isolates source -O3 effect.
   LINK_LTO=( -flto=full -Wl,--lto-O2 )
 fi
-clang --target=arm-none-eabi -mcpu=cortex-m3 -mthumb -nostdlib -fuse-ld=lld \
+clang --target=arm-none-eabi -mcpu=cortex-m3 -mthumb -munaligned-access -nostdlib -fuse-ld=lld \
   "${LINK_LTO[@]}" -Wl,--gc-sections -Wl,-Map="$O/c3m1.map" -Wl,--print-memory-usage \
   -T "$HERE/linker_lld.ld" "${objects[@]}" -o "$O/c3m1.elf"
 llvm-objcopy -O binary "$O/c3m1.elf" "$O/c3m1.bin"
