@@ -47,6 +47,20 @@ The build uses the single production configuration (ACR8 F2). `CLANG` and `LLVM_
 
 ## Install
 
+**C3M1 MicroUSB SWD Pinout**
+
+The C3M1 uses a MicroUSB connector with a non-standard SWD pinout:
+
+| Pin | USB | Color | Actual |
+| --- | --- | --- | --- |
+| 1 | VCC | Red | 3V3 |
+| 2 | D- | White | SWDIO |
+| 3 | D+ | Green | SWCLK |
+| 4 | ID | Black | RST |
+| 5 | GND | Black | GND |
+
+**Warning:** This is not a standard USB port. Pin 1 is 3.3 V, not 5 V. Do not connect it to a USB host or charger. Wire colors are for reference only; verify pin numbers and continuity before wiring. Standard MicroUSB cables may not expose the ID pin.
+
 Use an SWD programmer with GND, SWDIO, SWCLK and the correct target voltage reference. Back up the entire original 512 KiB Flash before erasing it. Program and verify the HEX file at its embedded addresses, then reset the camera. For BIN programming, use base address `0x08000000`.
 
 The last two 2 KiB Flash pages (`0x0807F000`, `0x0807F800`) store settings. Erase these pages only to reset stored preferences or as part of an intentional full-chip restore. To retain preferences, use page/sector erase for the application region instead of mass erase.
